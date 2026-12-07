@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Text Scanner</title>
+<style>
+:root{--bg:#f4f5fa;--c:#fff;--t:#171a24;--m:#6b7280;--p:#4f46e5;--b:#e4e7f0}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1117;--c:#1a1d27;--t:#eef0f6;--m:#98a0b3;--p:#818cf8;--b:#2a2e3c}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--t);font:16px system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 84px)}
+header{padding:18px 16px 4px}h1{margin:0;font-size:24px}header p{margin:2px 0 0;color:var(--m);font-size:14px}
+.card{background:var(--c);border:1px solid var(--b);border-radius:18px;padding:14px;margin:12px 14px}
+.card>b{font-size:15px}
+button{font:inherit;color:var(--t);background:var(--c);border:1px solid var(--b);border-radius:14px;padding:12px;min-height:48px}
+button:active{opacity:.7}.p{background:var(--p);color:#fff;border-color:var(--p)}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 8px;font-weight:600;font-size:28px}
+.big span{font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.chip{border-radius:999px;padding:8px 14px;min-height:40px;font-size:14px}
+.chip.on{background:var(--p);color:#fff;border-color:var(--p)}
+.sw{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;font-size:15px}
+.sw input{width:22px;height:22px;accent-color:var(--p)}
+textarea{width:100%;min-height:240px;margin-top:8px;border:1px solid var(--b);border-radius:12px;background:var(--bg);color:var(--t);font:17px/1.7 "Noto Sans Bengali",system-ui,sans-serif;padding:12px;resize:vertical}
+.apps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--c);border-top:1px solid var(--b)}.bar button{flex:1}
+#st{color:var(--m);font-size:13px;margin:10px 0 0}
+#cam{position:fixed;inset:0;background:#000;z-index:10;display:none}#cam video{width:100%;height:100%;object-fit:cover}
+.gd{position:absolute;inset:16% 6%;border:2px solid #fff8;border-radius:16px;pointer-events:none}
+.tip{position:absolute;top:calc(14px + env(safe-area-inset-top));left:0;right:0;text-align:center;color:#fff;font-size:14px;text-shadow:0 1px 4px #000}
+.ct{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-around;align-items:center;padding:20px 20px calc(24px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#000a)}
+.sh{width:76px;height:76px;border-radius:50%;background:#fff;border:6px solid #fff6;padding:0;min-height:0}
+.ct .s{background:#fff3;color:#fff;border:0;border-radius:50%;width:52px;height:52px;padding:0;min-height:0;font-size:22px}
+#ld{position:fixed;inset:0;background:#000a;z-index:20;display:none;align-items:center;justify-content:center}
+#ld div{background:var(--c);border-radius:18px;padding:22px;width:84%;text-align:center}
+.pb{height:8px;background:var(--b);border-radius:6px;overflow:hidden;margin:12px 0}.pb i{display:block;height:100%;width:0;background:var(--p);transition:width .2s}
+</style></head><body>
+<header><h1>Text Scanner</h1><p>Scan text from camera, images and PDFs</p></header>
+<div class="card"><div class="big">
+<button class="p" id="bc">📷<span>Scan with Camera</span></button>
+<button id="bu">🖼️<span>Image / PDF</span></button></div></div>
+<div class="card"><b>Language</b>
+<div class="chips" id="lg"><button class="chip on" data-v="ben+eng">Bangla + English</button><button class="chip" data-v="eng">English</button><button class="chip" data-v="ben">Bangla</button></div>
+<label class="sw">Accurate mode (slower, best for Bangla)<input type="checkbox" id="acc" checked></label>
+<label class="sw">Merge broken lines<input type="checkbox" id="join" checked></label>
+<label class="sw">Auto-fix spacing &amp; punctuation<input type="checkbox" id="fx" checked></label>
+<label class="sw">Append to existing text<input type="checkbox" id="app"></label></div>
+<div class="card"><b>Extracted text</b><textarea id="out" placeholder="Scanned text appears here. You can edit it."></textarea></div>
+<div class="card"><b>Send to</b>
+<div class="apps"><button data-s="chatgpt">ChatGPT</button><button data-s="deepseek">DeepSeek</button><button data-s="gemini">Gemini</button><button data-s="claude">Claude</button><button data-s="google">Google</button><button data-s="share">Share…</button></div>
+<p id="st">Text is copied automatically; if an app does not fill it in, just paste.</p></div>
+<div class="bar"><button class="p" id="cp">Copy</button><button id="cpp">Copy plain</button><button id="cl">Clear</button></div>
+<div id="cam"><video id="vid" autoplay playsinline muted></video><div class="gd"></div><div class="tip">Hold steady, fill the frame with text</div>
+<div class="ct"><button class="s" id="cx">✕</button><button class="sh" id="snap"></button><button class="s" id="fl">🔄</button></div></div>
+<div id="ld"><div><b id="lm">Working…</b><div class="pb"><i id="lf"></i></div><small>First scan loads language data, please wait.</small></div></div>
+<input type="file" id="file" accept="image/*,application/pdf" multiple hidden>
+<script src="vendor/tesseract.min.js"></script><script src="vendor/pdf.min.js"></script>
+<script>
+const $=i=>document.getElementById(i),abs=p=>new URL(p,location.href).href;
+let lang="ben+eng",raw="",stream,face="environment",worker,wl,pg="";
+const st=t=>$("st").textContent=t;
+const show=(m,p)=>{$("ld").style.display="flex";$("lm").textContent=m;$("lf").style.width=p+"%"};
+document.querySelectorAll("#lg .chip").forEach(c=>c.onclick=()=>{document.querySelectorAll("#lg .chip").forEach(x=>x.classList.remove("on"));c.classList.add("on");lang=c.dataset.v});
+
+// Camera
+async function camOn(){
+  try{
+    stream&&stream.getTracks().forEach(t=>t.stop());
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:face,width:{ideal:3840},height:{ideal:2160}},audio:false});
+    try{await stream.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:"continuous"}]})}catch{}
+    $("vid").srcObject=stream;$("cam").style.display="block";
+  }catch(e){st("Camera unavailable. Allow camera permission in Settings.")}
+}
+function camOff(){stream&&stream.getTracks().forEach(t=>t.stop());stream=null;$("cam").style.display="none"}
+window.onBack=()=>{if($("cam").style.display==="block"){camOff();return true}return false};
+$("bc").onclick=camOn;$("cx").onclick=camOff;$("fl").onclick=()=>{face=face==="environment"?"user":"environment";camOn()};
+$("snap").onclick=()=>{const v=$("vid"),c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);camOff();run([c])};
+$("bu").onclick=()=>$("file").click();
+$("file").onchange=async e=>{
+  const cs=[];show("Opening files…",5);
+  try{for(const f of e.target.files){
+    if(/pdf/i.test(f.type)||/\.pdf$/i.test(f.name)){
+      pdfjsLib.GlobalWorkerOptions.workerSrc=abs("vendor/pdf.worker.min.js");
+      const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+      for(let i=1;i<=Math.min(pdf.numPages,30);i++){const p=await pdf.getPage(i),vp=p.getViewport({scale:3}),c=document.createElement("canvas");c.width=vp.width;c.height=vp.height;await p.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;cs.push(c)}
+    }else{const im=await createImageBitmap(f),c=document.createElement("canvas");c.width=im.width;c.height=im.height;c.getContext("2d").drawImage(im,0,0);cs.push(c)}
+  }}catch(x){st("Could not open file.")}
+  e.target.value="";$("ld").style.display="none";if(cs.length)run(cs);
+};
+
+// Image preparation
+function toC(s,min,max){const L=Math.max(s.width,s.height);let k=1;if(L<min)k=min/L;else if(L>max)k=max/L;const c=document.createElement("canvas");c.width=Math.round(s.width*k);c.height=Math.round(s.height*k);const x=c.getContext("2d");x.imageSmoothingQuality="high";x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(s,0,0,c.width,c.height);return c}
+function gray(c){const d=c.getContext("2d").getImageData(0,0,c.width,c.height).data,g=new Uint8Array(c.width*c.height);for(let i=0,j=0;j<g.length;i+=4,j++)g[j]=.299*d[i]+.587*d[i+1]+.114*d[i+2];return g}
+function paint(w,h,g){const c=document.createElement("canvas");c.width=w;c.height=h;const x=c.getContext("2d"),d=x.createImageData(w,h),p=d.data;for(let i=0,j=0;j<g.length;i+=4,j++){p[i]=p[i+1]=p[i+2]=g[j];p[i+3]=255}x.putImageData(d,0,0);return c}
+function stretch(g){const h=new Uint32Array(256);g.forEach(v=>h[v]++);const n=g.length;let a=0,lo=0,hi=255;for(;lo<255&&(a+=h[lo])<n*.01;lo++);a=0;for(;hi>0&&(a+=h[hi])<n*.01;hi--);const r=Math.max(hi-lo,1),o=new Uint8Array(n);for(let i=0;i<n;i++)o[i]=Math.max(0,Math.min(255,(g[i]-lo)*255/r));return o}
+function adaptive(g,w,h){const W=w+1,I=new Uint32Array(W*(h+1));for(let y=1;y<=h;y++){let r=0;for(let x=1;x<=w;x++){r+=g[(y-1)*w+x-1];I[y*W+x]=I[(y-1)*W+x]+r}}const s=Math.max(15,w/16|0)>>1,o=new Uint8Array(g.length);for(let y=0;y<h;y++){const y1=Math.max(0,y-s),y2=Math.min(h-1,y+s);for(let x=0;x<w;x++){const x1=Math.max(0,x-s),x2=Math.min(w-1,x+s),n=(x2-x1+1)*(y2-y1+1),sum=I[(y2+1)*W+x2+1]-I[y1*W+x2+1]-I[(y2+1)*W+x1]+I[y1*W+x1];o[y*w+x]=g[y*w+x]*n<sum*.88?0:255}}return o}
+
+// OCR
+async function getW(){
+  if(worker&&wl===lang)return worker;
+  worker&&await worker.terminate();
+  worker=await Tesseract.createWorker(lang,1,{workerPath:abs("vendor/worker.min.js"),corePath:abs("vendor/core/"),langPath:abs("lang/"),cacheMethod:"none",workerBlobURL:false,
+    logger:m=>{if(m.status==="recognizing text")show(pg+" Reading text "+Math.round(m.progress*100)+"%",m.progress*100)}});
+  wl=lang;await worker.setParameters({preserve_interword_spaces:"1",user_defined_dpi:"300"});return worker;
+}
+async function run(cs){
+  show("Preparing…",3);const out=[];let conf=0;
+  try{
+    const w=await getW();
+    for(let i=0;i<cs.length;i++){
+      pg=`Page ${i+1}/${cs.length}:`;
+      const b=toC(cs[i],2200,3600),g=stretch(gray(b)),vs=[paint(b.width,b.height,g)];
+      if($("acc").checked)vs.push(paint(b.width,b.height,adaptive(g,b.width,b.height)));
+      let best=null;for(const v of vs){const r=await w.recognize(v);if(!best||r.data.confidence>best.confidence)best=r.data}
+      out.push(best.text);conf+=best.confidence;
+    }
+    const t=out.join("\n\n");raw=$("app").checked&&raw?raw+"\n\n"+t:t;render();
+    st("Done. Average confidence ~"+Math.round(conf/cs.length)+"%. Review and edit if needed.");
+  }catch(e){st("Scan failed: "+(e.message||e))}
+  $("ld").style.display="none";
+}
+
+// Cleanup
+function clean(t){
+  t=t.normalize("NFC").replace(/\r/g,"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u200B\uFEFF]/g,"").replace(/[ \t]+$/gm,"");
+  if($("fx").checked)t=t.replace(/[ \t]{2,}/g," ").replace(/[ \t]+([,;:!?।.])/g,"$1").replace(/(?<=[\u0980-\u09FF])[ \t]*[|¦][ \t]*/g,"। ").replace(/।(?=[\u0980-\u09FFA-Za-z])/g,"। ");
+  if($("join").checked)t=t.replace(/([^\n।.?!:;"”])\n(?!\n)(?!\s*([-•*]|\d+[.)]))/g,"$1 ");
+  return t.replace(/\n{3,}/g,"\n\n").trim();
+}
+const render=()=>$("out").value=clean(raw);
+$("join").onchange=$("fx").onchange=render;
+$("out").oninput=()=>raw=$("out").value;
+
+// Copy / send
+const esc=s=>s.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const html=t=>t.split(/\n{2,}/).map(p=>"<p>"+esc(p).replace(/\n/g,"<br>")+"</p>").join("");
+$("cp").onclick=async()=>{const t=$("out").value;if(!t)return;
+  if(window.Android)Android.copy(t,html(t));
+  else{try{await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([html(t)],{type:"text/html"}),"text/plain":new Blob([t],{type:"text/plain"})})])}catch{await navigator.clipboard.writeText(t)}st("Copied with formatting.")}};
+$("cpp").onclick=()=>{const t=$("out").value;if(!t)return;window.Android?Android.copy(t,esc(t).replace(/\n/g,"<br>")):navigator.clipboard.writeText(t);st("Plain text copied.")};
+$("cl").onclick=()=>{raw="";$("out").value="";st("Cleared.")};
+document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{
+  const t=$("out").value.trim(),s=b.dataset.s;if(!t){st("Scan some text first.");return}
+  if(s==="share"&&window.Android)return Android.share(t);
+  if(window.Android)return Android.send(s,t);
+  navigator.clipboard.writeText(t);const q=encodeURIComponent(t.slice(0,1800));
+  open({google:"https://www.google.com/search?q="+q,chatgpt:"https://chatgpt.com/?q="+q,claude:"https://claude.ai/new?q="+q,deepseek:"https://chat.deepseek.com/",gemini:"https://gemini.google.com/app"}[s]||"https://www.google.com/search?q="+q);
+});
+</script></body></html>
